@@ -57,7 +57,7 @@
             <h2>Reculer</h2>
             <p>Le robot recule en ligne droite</p>
         </div>
-        <div class="card" onclick="sendCommand('circle')">
+        <div class="card" onclick="openCircleModal(event)">
             <div class="card-icon" onmouseenter="openDemo('circle')" onmouseleave="closeDemo()">◎</div>
             <h2>Cercle</h2>
             <p>Décrit un cercle complet</p>
@@ -116,6 +116,28 @@
         </ul>
     </footer>
 
+    <!-- MODAL CERCLE -->
+    <div id="circleModal" class="modal-backdrop" onclick="closeCircleModal(event)">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeCircleModal(null, true)">✕</button>
+            <div class="modal-icon">◎</div>
+            <h2 class="modal-title">Cercle</h2>
+            <p class="modal-desc">Choisissez le rayon du cercle</p>
+            <div class="modal-slider-wrap">
+                <input type="range" id="circleRadius" min="2" max="20" value="10" step="1"
+                       oninput="document.getElementById('radiusVal').textContent = this.value">
+                <div class="modal-val-row">
+                    <span class="modal-val-min">2 cm</span>
+                    <span class="modal-val-cur"><span id="radiusVal">10</span> cm</span>
+                    <span class="modal-val-max">20 cm</span>
+                </div>
+            </div>
+            <button class="modal-send-btn" onclick="sendCircle()">
+                <i class="fa-solid fa-paper-plane"></i> Envoyer
+            </button>
+        </div>
+    </div>
+
     <!-- VIDEO DEMO HOVER -->
     <div id="demoOverlay" class="demo-overlay">
         <p class="demo-label" id="demoLabel"></p>
@@ -125,6 +147,119 @@
     </div>
 
     <style>
+        /* ── MODAL CERCLE ── */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-box {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 36px 40px 32px;
+            width: 340px;
+            max-width: 92vw;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.22);
+            position: relative;
+            text-align: center;
+            animation: modalIn 0.22s ease;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9) translateY(12px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-close {
+            position: absolute;
+            top: 14px; right: 16px;
+            background: none;
+            border: none;
+            font-size: 1.1rem;
+            color: #888;
+            cursor: pointer;
+            line-height: 1;
+            padding: 4px 6px;
+            border-radius: 6px;
+            transition: background 0.15s;
+        }
+        .modal-close:hover { background: #f0f0f0; }
+        .modal-icon {
+            font-size: 2.8rem;
+            margin-bottom: 8px;
+            color: var(--accent);
+        }
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin: 0 0 4px;
+        }
+        .modal-desc {
+            font-size: 0.88rem;
+            color: #666;
+            margin: 0 0 24px;
+        }
+        .modal-slider-wrap {
+            margin-bottom: 28px;
+        }
+        #circleRadius {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(to right, var(--accent) 0%, var(--accent) 50%, #ddd 50%, #ddd 100%);
+            outline: none;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        #circleRadius::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 2px 8px rgba(0,113,227,0.35);
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        #circleRadius::-webkit-slider-thumb:hover { transform: scale(1.15); }
+        .modal-val-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: #999;
+        }
+        .modal-val-cur {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .modal-send-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s, transform 0.12s;
+            width: 100%;
+            justify-content: center;
+        }
+        .modal-send-btn:hover { background: #005bb5; transform: translateY(-1px); }
+        .modal-send-btn:active { transform: translateY(0); }
+
+        /* ── DEMO OVERLAY ── */
         .demo-overlay {
             pointer-events: none;
             position: fixed;
@@ -257,6 +392,50 @@
                 addLog(`✗ Robot injoignable`, "error");
             }
         }
+
+        // ── MODAL CERCLE ──
+        function openCircleModal(e) {
+            e.stopPropagation();
+            document.getElementById("circleModal").classList.add("open");
+            updateSliderGradient();
+        }
+
+        function closeCircleModal(e, force) {
+            if (force || (e && e.target === document.getElementById("circleModal"))) {
+                document.getElementById("circleModal").classList.remove("open");
+            }
+        }
+
+        function updateSliderGradient() {
+            const slider = document.getElementById("circleRadius");
+            const pct = ((slider.value - 2) / (20 - 2)) * 100;
+            slider.style.background = `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, #ddd ${pct}%, #ddd 100%)`;
+        }
+
+        document.getElementById("circleRadius").addEventListener("input", updateSliderGradient);
+
+        async function sendCircle() {
+            const rayon = document.getElementById("circleRadius").value;
+            closeCircleModal(null, true);
+            const url = `${ROBOT_IP}/circle?rayon=${rayon}`;
+            addLog(`◎ Cercle rayon ${rayon} cm — envoi…`, "info");
+            try {
+                const response = await fetch(url, { method: "GET" });
+                if (response.ok) {
+                    addLog(`✓ Cercle rayon ${rayon} cm`, "success");
+                    setStatus(true);
+                } else {
+                    addLog(`⚠ Erreur ${response.status} sur /circle`, "error");
+                }
+            } catch (err) {
+                addLog(`✗ Robot injoignable`, "error");
+                setStatus(false);
+            }
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") closeCircleModal(null, true);
+        });
 
         // ── DEMO HOVER ──
         const demoVideos = {
