@@ -100,11 +100,13 @@
 // ═══════════════════════════════════════════════════════════════
 volatile long enc_D = 0;   // positif quand le moteur droit avance
 volatile long enc_G = 0;   // positif quand le moteur gauche avance
+volatile bool stopRequested = false;  // arrêt d'urgence
 
 // ⚠  VÉRIFICATION OBLIGATOIRE au premier démarrage :
 //    Lancer /test_dist et observer le moniteur série.
 //    Si enc_D ou enc_G DIMINUE quand le robot avance → inverser le signe
 //    (+1 ↔ -1) dans l'ISR correspondante.
+
 void IRAM_ATTR isr_enc_D() {
     enc_D += digitalRead(ENC_D_CH_B) ? -1 : 1;
 }
@@ -188,7 +190,7 @@ void moveDistance(float dist_mm) {
     int  settled   = 0;
     unsigned long t0 = millis();
 
-    while (settled < SETTLE_N && (millis() - t0) < TIMEOUT_MS) {
+    while (settled < SETTLE_N && (millis() - t0) < TIMEOUT_MS && !stopRequested) {
 
         // Lecture atomique des compteurs
         long d, g;
@@ -249,7 +251,7 @@ void turnAngle(float deg) {
     int  settled     = 0;
     unsigned long t0 = millis();
 
-    while (settled < SETTLE_N && (millis() - t0) < TIMEOUT_MS) {
+    while (settled < SETTLE_N && (millis() - t0) < TIMEOUT_MS && !stopRequested) {
 
         long d, g;
         noInterrupts(); d = enc_D; g = enc_G; interrupts();
@@ -301,36 +303,46 @@ const char* ssid     = "Livebox-16E0";
 const char* password = "QvmMGZ7QcNgGdA3Ff3";
 WebServer server(80);
 
+void sendOK() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.send(200, "text/plain", "OK");
+}
+
 // ── Commandes asservies ─────────────────────────────────────────
 void handleStairs() {
-    server.send(200, "text/plain", "OK");
+    sendOK();
     escalier();
 }
 
 // ── Calibrage (un mouvement unitaire, résultat mesurable à la règle) ──
-void handleTestDist()   { server.send(200, "text/plain", "OK"); moveDistance(200.0f); }
-void handleTestGauche() { server.send(200, "text/plain", "OK"); turnAngle(-90.0f); }
-void handleTestDroite() { server.send(200, "text/plain", "OK"); turnAngle( 90.0f); }
+void handleTestDist()   { sendOK(); moveDistance(200.0f); }
+void handleTestGauche() { sendOK(); turnAngle(-90.0f); }
+void handleTestDroite() { sendOK(); turnAngle( 90.0f); }
 
 // ── Mode manuel continu (sans asservissement, arrêt via /stop) ──
 void handleAvancer()  {
     setMotorD(VITESSE_MANUEL); setMotorG(VITESSE_MANUEL);
-    server.send(200, "text/plain", "OK");
+    sendOK();
 }
 void handleReculer()  {
     setMotorD(-VITESSE_MANUEL); setMotorG(-VITESSE_MANUEL);
-    server.send(200, "text/plain", "OK");
+    sendOK();
 }
-void handleStop()    { stopMotors(); server.send(200, "text/plain", "OK"); }
-void handleArreter() { stopMotors(); server.send(200, "text/plain", "OK"); }
+void handleStop() {
+    stopRequested = true;   // coupe les boucles PID immédiatement
+    stopMotors();
+    sendOK();
+    stopRequested = false;  // prêt pour la prochaine commande
+}
+void handleArreter() { stopMotors(); sendOK(); }
 
 void handlePirouette() {
-    server.send(200, "text/plain", "OK");
+    sendOK();
     turnAngle(360.0f);
 }
 
 // Stub cercle (à implémenter — séquence n°2)
-void handleCircle() { server.send(200, "text/plain", "TODO"); }
+void handleCircle() { sendOK(); }
 
 // ═══════════════════════════════════════════════════════════════
 //  SETUP
@@ -376,6 +388,7 @@ void setup() {
     server.on("/test_gauche", handleTestGauche);
     server.on("/test_droite", handleTestDroite);
     server.begin();
+
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -383,5 +396,4 @@ void setup() {
 // ═══════════════════════════════════════════════════════════════
 void loop() {
     server.handleClient();
-    server.send(200, "text/plain", "OK");
 }

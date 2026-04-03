@@ -312,9 +312,10 @@
             const url = `${ROBOT_IP}/${action}`;
 
             // Active l'état "actif" de la carte
+            const card = event.currentTarget;
             document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
-            event.currentTarget.classList.add('active');
-            setTimeout(() => event.currentTarget.classList.remove('active'), 600);
+            card.classList.add('active');
+            setTimeout(() => card.classList.remove('active'), 600);
 
             try {
                 const response = await fetch(url, {
