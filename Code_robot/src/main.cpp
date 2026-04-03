@@ -383,4 +383,5 @@ void setup() {
 // ═══════════════════════════════════════════════════════════════
 void loop() {
     server.handleClient();
+    server.send(200, "text/plain", "OK");
 }
